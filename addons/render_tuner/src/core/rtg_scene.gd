@@ -161,11 +161,7 @@ func find_game_viewport(tree_root: Window) -> Viewport:
 	var best_cam: bool = tree_root.get_camera_3d() != null
 	var best_area: float = _viewport_area(tree_root)
 	for vp: SubViewport in index.subviewports:
-		if not vp.is_inside_tree() or vp.disable_3d \
-				or vp.render_target_update_mode == SubViewport.UPDATE_DISABLED:
-			continue
-		var container: SubViewportContainer = vp.get_parent() as SubViewportContainer
-		if container != null and not container.is_visible_in_tree():
+		if not is_shown(vp):
 			continue
 		if _is_small(vp):
 			if not vp.size_changed.is_connected(_on_small_viewport_resized):
@@ -178,6 +174,19 @@ func find_game_viewport(tree_root: Window) -> Viewport:
 			best_cam = has_cam
 			best_area = area
 	return best
+
+
+## False for a SubViewport that can't be on screen: outside the tree, 3D or
+## updates disabled, or in a hidden SubViewportContainer.
+static func is_shown(vp: Viewport) -> bool:
+	var sub: SubViewport = vp as SubViewport
+	if sub == null:
+		return true
+	if not sub.is_inside_tree() or sub.disable_3d \
+			or sub.render_target_update_mode == SubViewport.UPDATE_DISABLED:
+		return false
+	var container: SubViewportContainer = sub.get_parent() as SubViewportContainer
+	return container == null or container.is_visible_in_tree()
 
 
 ## The camera rendering what the player sees, or null while the game has no 3D
