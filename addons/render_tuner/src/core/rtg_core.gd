@@ -87,6 +87,7 @@ func _ready() -> void:
 	_root = get_tree().root
 	index = RTGNodeIndex.new()
 	scene = RTGScene.new(index)
+	scene.small_viewport_grew.connect(_schedule_apply)
 	settings = RTGSettings.new()
 	layers = RTGLayers.new(store, settings)
 	# Integrations shipped in src/integrations/ (optional, deletable); each
