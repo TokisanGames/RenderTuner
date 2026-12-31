@@ -15,6 +15,14 @@ extends RefCounted
 
 const RTGNodeIndex = preload("res://addons/render_tuner/src/core/rtg_node_index.gd")
 
+## A SubViewport skipped for its size has grown to a usable one, so the game's
+## view may be another: resolve again.
+signal small_viewport_grew
+
+## Pixels on the shorter side. A smaller SubViewport isn't the game's view, or
+## not yet.
+const MIN_VIEW_SIZE: int = 16
+
 ## The event-fed node index everything is resolved from (owned by Core).
 var index: RTGNodeIndex
 ## Set by RenderTuner.apply_scene() (through RTGCore) for games that load levels themselves
@@ -145,16 +153,19 @@ static func resolve_attributes(game_camera: Camera3D, world: World3D) -> CameraA
 ## without, then the larger visible area wins; ties keep the root. A viewport
 ## that never updates, has 3D disabled, or sits in a hidden
 ## SubViewportContainer (inventory previews, minimaps, portraits) is skipped.
+## So is one under MIN_VIEW_SIZE, until it grows: a tool's probe (Terrain3D
+## reads the ground under the mouse through a 2x2 one with its own camera), or
+## a game's view in a UI container before the first layout.
 func find_game_viewport(tree_root: Window) -> Viewport:
 	var best: Viewport = tree_root
 	var best_cam: bool = tree_root.get_camera_3d() != null
 	var best_area: float = _viewport_area(tree_root)
 	for vp: SubViewport in index.subviewports:
-		if not vp.is_inside_tree() or vp.disable_3d \
-				or vp.render_target_update_mode == SubViewport.UPDATE_DISABLED:
+		if not is_shown(vp):
 			continue
-		var container: SubViewportContainer = vp.get_parent() as SubViewportContainer
-		if container != null and not container.is_visible_in_tree():
+		if _is_small(vp):
+			if not vp.size_changed.is_connected(_on_small_viewport_resized):
+				vp.size_changed.connect(_on_small_viewport_resized.bind(vp))
 			continue
 		var has_cam: bool = vp.get_camera_3d() != null
 		var area: float = _viewport_area(vp)
@@ -163,6 +174,19 @@ func find_game_viewport(tree_root: Window) -> Viewport:
 			best_cam = has_cam
 			best_area = area
 	return best
+
+
+## False for a SubViewport that can't be on screen: outside the tree, 3D or
+## updates disabled, or in a hidden SubViewportContainer.
+static func is_shown(vp: Viewport) -> bool:
+	var sub: SubViewport = vp as SubViewport
+	if sub == null:
+		return true
+	if not sub.is_inside_tree() or sub.disable_3d \
+			or sub.render_target_update_mode == SubViewport.UPDATE_DISABLED:
+		return false
+	var container: SubViewportContainer = sub.get_parent() as SubViewportContainer
+	return container == null or container.is_visible_in_tree()
 
 
 ## The camera rendering what the player sees, or null while the game has no 3D
@@ -258,6 +282,17 @@ static func camera_world(render_camera: Camera3D) -> World3D:
 			or not render_camera.is_inside_tree():
 		return null
 	return render_camera.get_world_3d()
+
+
+static func _is_small(vp: SubViewport) -> bool:
+	return mini(vp.size.x, vp.size.y) < MIN_VIEW_SIZE
+
+
+func _on_small_viewport_resized(vp: SubViewport) -> void:
+	if _is_small(vp):
+		return
+	vp.size_changed.disconnect(_on_small_viewport_resized)
+	small_viewport_grew.emit()
 
 
 static func _viewport_area(vp: Viewport) -> float:

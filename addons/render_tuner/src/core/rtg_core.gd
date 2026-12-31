@@ -87,6 +87,7 @@ func _ready() -> void:
 	_root = get_tree().root
 	index = RTGNodeIndex.new()
 	scene = RTGScene.new(index)
+	scene.small_viewport_grew.connect(_schedule_apply)
 	settings = RTGSettings.new()
 	layers = RTGLayers.new(store, settings)
 	# Integrations shipped in src/integrations/ (optional, deletable); each
@@ -171,19 +172,33 @@ func _on_node_added(node: Node) -> void:
 
 
 ## A game that makes another camera current (a camera tour, a cutscene) sends
-## no tree event, so this looks once a frame (one call) at the camera the game
-## view renders with. On a change the effects and camera settings move onto
-## it; under a session, the session re-resolves its view.
+## no tree event, so this looks once a frame at the camera the game view
+## renders with. On a change the effects and camera settings move onto it;
+## under a session, the session re-resolves its view.
+##
+## Neither does a game that hides or disables its view and shows another. While
+## the view is hidden or has no camera, this looks for one that is shown and
+## has one. Until there is one, RTG stays: a pause menu may hide the only view.
 func _process(_delta: float) -> void:
 	if scene == null or scene.viewport == null or not is_instance_valid(scene.viewport):
 		return
 	var live: Camera3D = scene.viewport.get_camera_3d()
+	if not is_instance_valid(scene.camera_override) \
+			and (live == null or not RTGScene.is_shown(scene.viewport)):
+		var shown: Viewport = scene.find_game_viewport(_root)
+		if shown != scene.viewport and shown.get_camera_3d() != null:
+			_retarget_view()
+			return
 	if live == _watched_camera:
 		return
 	_watched_camera = live
 	var resolved: Camera3D = scene.camera if is_instance_valid(scene.camera) else null
 	if live == resolved:
 		return
+	_retarget_view()
+
+
+func _retarget_view() -> void:
 	if tuner != null:
 		if is_instance_valid(tuner) and tuner.is_inside_tree():
 			tuner.refresh_from_tree()
