@@ -180,6 +180,11 @@ func configure(env: Environment, camera: Camera3D) -> void:
 	# freed camera (freed with a previous scene) also counts as changed.
 	var cam_changed: bool = _compositor.set_camera(camera)
 	_env = env
+	for family: String in _families:
+		for id: String in _members[family]:
+			var module: CompositorEffect = _members[family][id]["module"]
+			if module != null and &"environment" in module:
+				module.set(&"environment", env)
 	RTGUtil.debug("effects configure: env=%s camera=%s changed=%s" % [env, camera,
 			env_changed or cam_changed])
 	# Read the scene's existing AO state before any saved config is restored.

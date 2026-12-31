@@ -16,6 +16,7 @@ class_name XeGTAOEffect
 extends RenderTunerModule
 
 const RTGAOApplyMSAA = preload("res://addons/render_tuner/src/modules/shared/ao_apply_msaa.gd")
+const RTGAOFog = preload("res://addons/render_tuner/src/modules/shared/ao_fog.gd")
 const RTGAOTemporal = preload("res://addons/render_tuner/src/modules/shared/ao_temporal.gd")
 
 enum ApplyMode { MATERIALS, MULTIPLY }
@@ -263,9 +264,10 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 		target = swap
 
 	if apply_mode == ApplyMode.MULTIPLY:
+		var push: PackedByteArray = RTGAOFog.push(size, scene_data, environment)
+		_apply_msaa.apply(buffers, source, push)
 		_dispatch("apply", [_image(0, buffers.get_color_layer(0, false)), _sampled(1, source), _sampled(2, view_depth), _uniform_buffer(3, scene_buffer)],
-				_push([size.x, size.y, 0.0, 0.0]), size)
-		_apply_msaa.apply(buffers, source)
+				push, size)
 	elif _shared == _published:
 		_dirty = true
 
