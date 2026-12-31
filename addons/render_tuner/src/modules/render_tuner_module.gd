@@ -15,6 +15,10 @@ extends CompositorEffect
 ## Render Tuner checks for each function by name, so a [CompositorEffect] that
 ## defines them without extending this class works too.
 
+## The [Environment] of the tuned view, for modules that need its values, like
+## its fog. Render Tuner sets it; may be null.
+@export var environment: Environment
+
 ## The overlay section the module is an option in, like
 ## [code]"Ambient Occlusion"[/code]. A module in a section of its own gets a new
 ## section with a "None" option. Required: Render Tuner skips a module that

@@ -26,7 +26,8 @@ In Materials mode the filter result is published as `cortao_texture` right
 after the depth prepass. In Multiply mode the apply pass runs after
 the sky and before transparents, so occlusion doesn't show through water.
 With MSAA, `modules/shared/ao_apply_msaa.gd` also multiplies it into the multisampled
-color. Both modes share the same filter output, so intensity is applied once,
+color. The apply pass leaves the light of the Environment's fog alone
+(`modules/shared/ao_fog.glslinc`). Both modes share the same filter output, so intensity is applied once,
 in the filter.
 
 ## Imported permutations

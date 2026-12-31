@@ -18,8 +18,9 @@ func _init(rd: RenderingDevice, file: RDShaderFile) -> void:
 	_sampler = rd.sampler_create(RDSamplerState.new())
 
 
-## Does nothing without MSAA.
-func apply(buffers: RenderSceneBuffersRD, ao: RID) -> void:
+## Does nothing without MSAA. `push` is the block of ao_fog.gd. Call it before
+## the resolved color is darkened, which it reads.
+func apply(buffers: RenderSceneBuffersRD, ao: RID, push: PackedByteArray) -> void:
 	var color: RID = buffers.get_color_layer(0, true)
 	if not color.is_valid() or not _shader.is_valid():
 		return
@@ -27,10 +28,12 @@ func apply(buffers: RenderSceneBuffersRD, ao: RID) -> void:
 	var format: int = _rd.framebuffer_get_format(framebuffer)
 	if not _pipelines.has(format):
 		_pipelines[format] = _create_pipeline(format, _rd.texture_get_format(color).samples)
-	var uniforms: Array = [_sampled(0, ao), _sampled(1, buffers.get_depth_layer(0, false))]
+	var uniforms: Array = [_sampled(0, ao), _sampled(1, buffers.get_depth_layer(0, false)),
+			_sampled(2, buffers.get_color_layer(0, false))]
 	var list: int = _draw_list_begin(framebuffer)
 	_rd.draw_list_bind_render_pipeline(list, _pipelines[format])
 	_rd.draw_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(_shader, 0, uniforms), 0)
+	_rd.draw_list_set_push_constant(list, push, push.size())
 	_rd.draw_list_draw(list, false, 1, 3)
 	_rd.draw_list_end()
 
@@ -59,11 +62,11 @@ func free_resources() -> void:
 func _create_pipeline(format: int, samples: int) -> RID:
 	var multisample := RDPipelineMultisampleState.new()
 	multisample.sample_count = samples
-	# color = color x occlusion, alpha kept
+	# color = color x occlusion + fog light, alpha kept
 	var attachment := RDPipelineColorBlendStateAttachment.new()
 	attachment.enable_blend = true
-	attachment.src_color_blend_factor = RenderingDevice.BLEND_FACTOR_ZERO
-	attachment.dst_color_blend_factor = RenderingDevice.BLEND_FACTOR_SRC_COLOR
+	attachment.src_color_blend_factor = RenderingDevice.BLEND_FACTOR_ONE
+	attachment.dst_color_blend_factor = RenderingDevice.BLEND_FACTOR_SRC_ALPHA
 	attachment.src_alpha_blend_factor = RenderingDevice.BLEND_FACTOR_ZERO
 	attachment.dst_alpha_blend_factor = RenderingDevice.BLEND_FACTOR_ONE
 	var blend := RDPipelineColorBlendState.new()

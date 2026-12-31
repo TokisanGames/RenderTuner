@@ -1,0 +1,44 @@
+// The Environment's fogs, so that Multiply mode darkens only the scene behind
+// them, like occlusion in materials does. The values come from ao_fog.gd.
+
+layout(push_constant, std430) uniform Params {
+	ivec2 size;
+	float fog_density;
+	float fog_height_density;
+	vec4 unproject; // View XY per unit of depth: scale XY, offset XY
+	vec4 depth; // Projection terms (e, f), volumetric fog density, its length
+	vec4 fog_range; // Begin, end, curve (0: exponential fog), aerial perspective
+	vec4 fog_up; // World up in view space, camera height above the fog height
+	vec4 fog_light;
+} params;
+
+// Distance along the view axis of a depth buffer value.
+float fog_view_depth(float buffer_depth) {
+	return params.depth.y / (buffer_depth + params.depth.x);
+}
+
+// What multiplying the color by the occlusion becomes in fog: color * a + rgb.
+// The light of the depth and height fog is known. Volumetric fog and the sky
+// color of aerial perspective aren't, so their share of the pixel is kept.
+vec4 fog_occlusion(ivec2 pixel, float view_depth, float ao, vec3 color) {
+	vec2 ndc = (vec2(pixel) + 0.5) / vec2(params.size) * 2.0 - 1.0;
+	vec3 view = vec3(ndc * params.unproject.xy + params.unproject.zw, -1.0) * view_depth;
+	float dist = length(view);
+	float fog;
+	if (params.fog_range.z > 0.0) {
+		fog = pow(smoothstep(params.fog_range.x, params.fog_range.y, dist), params.fog_range.z) * params.fog_density;
+	} else {
+		fog = 1.0 - exp(-dist * params.fog_density);
+	}
+	if (abs(params.fog_height_density) >= 0.0001) {
+		float height = dot(params.fog_up.xyz, view) + params.fog_up.w;
+		fog = max(fog, 1.0 - exp(min(0.0, height * params.fog_height_density)));
+	}
+	fog = clamp(fog, 0.0, 1.0);
+	float volumetric = exp(-params.depth.z * min(view_depth, params.depth.w));
+	float unknown = 1.0 - (1.0 - fog * params.fog_range.w) * volumetric;
+	float factor = mix(ao, 1.0, unknown);
+	vec3 light = params.fog_light.rgb * fog * (1.0 - params.fog_range.w) * volumetric;
+	// Never brighter than before, for materials that ignore fog.
+	return vec4(min(light * (1.0 - ao), color * (1.0 - factor)), factor);
+}

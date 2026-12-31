@@ -37,7 +37,7 @@ RTG can be used to configure available built-in settings on any renderer.
 
 All modern NVidia and AMD _desktop_ cards and the newest Intel cards should work fine. Use Vulkan for older desktop cards.
 
-Mobile or Compatability renderers are unsupported as these modules use the CompositorEffect, Compute, and the normal-roughness buffer available only in the Forward+ renderer. 
+Mobile or Compatibility renderers are unsupported as these modules use the CompositorEffect, Compute, and the normal-roughness buffer available only in the Forward+ renderer. 
 
 All Modules
 * Forward+ renderer (Vulkan or D3D12)
@@ -100,7 +100,7 @@ Note:
 
 Availability of individual features depends on the renderer and Godot version:
 
-| Feature 				| Forward+ 	| Mobile 	| Compatability	|
+| Feature 				| Forward+ 	| Mobile 	| Compatibility	|
 | --- 					| --- 		| --- 		| --- 			|
 | Lighting				|			|			|				|
 | Lights/Shadows		| ✔️ 		| ✔️ 		| ✔️ 			|
@@ -146,8 +146,7 @@ Availability of individual features depends on the renderer and Godot version:
 * Save Camera, Sun settings, expand sun ranges
 * CORTAO: Add support for shader model 6.6 workarounds (R32_SFLOAT packed buffer + UNORM LUT copies (upstream ships UNORM tables) + the RGBA8 filter path)
 * CORTAO: 16-bit option for more performance, less comptability
-* CORTAO: better filtering
-* CORTAO & XeGTAO: distance
+* CORTAO: SM5.0 https://github.com/theagentd/CORTAO/issues/5#issuecomment-8104132115
 * Implement SSGI (+cortao) and/or new SSIL (+vbao), sharing pipelines like SSAO+SSIL does
 * holographic radiance cascades
 * Expose remaining Environment parameters (e.g. lut)

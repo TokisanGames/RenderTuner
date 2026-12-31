@@ -17,10 +17,7 @@ layout(set = 0, binding = 3, std140) uniform SceneDataBlock {
 	mat4 inv_projection_matrix;
 } scene_data;
 
-layout(push_constant, std430) uniform Params {
-	ivec2 size;
-	vec2 pad;
-} params;
+#include "../../shared/ao_fog.glslinc"
 
 float view_depth(float buffer_depth) {
 	vec4 view = scene_data.inv_projection_matrix * vec4(0.0, 0.0, buffer_depth, 1.0);
@@ -34,12 +31,14 @@ void main() {
 	}
 	// Whichever end of the depth range is the far plane, depending on the backend.
 	float far_depth = max(view_depth(0.0), view_depth(1.0));
-	if (texelFetch(viewspace_depth, pixel, 0).r >= far_depth * 0.999) {
+	float depth = texelFetch(viewspace_depth, pixel, 0).r;
+	if (depth >= far_depth * 0.999) {
 		return;
 	}
 	// The denoiser has applied the intensity.
 	float ao = texelFetch(ao_texture, pixel, 0).r;
 	vec4 color = imageLoad(color_image, pixel);
-	color.rgb *= ao;
+	vec4 occlusion = fog_occlusion(pixel, depth, ao, color.rgb);
+	color.rgb = color.rgb * occlusion.a + occlusion.rgb;
 	imageStore(color_image, pixel, color);
 }

@@ -21,6 +21,7 @@ extends RenderTunerModule
 ## backend is unaffected. See design_notes.md (§7).
 
 const RTGAOApplyMSAA = preload("res://addons/render_tuner/src/modules/shared/ao_apply_msaa.gd")
+const RTGAOFog = preload("res://addons/render_tuner/src/modules/shared/ao_fog.gd")
 const RTGAOTemporal = preload("res://addons/render_tuner/src/modules/shared/ao_temporal.gd")
 
 enum ApplyMode { MATERIALS, MULTIPLY }
@@ -482,12 +483,13 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 		source = dst
 
 	if apply_mode == ApplyMode.MULTIPLY:
+		var push: PackedByteArray = RTGAOFog.push(size, scene_data, environment)
+		_apply_msaa.apply(buffers, source, push)
 		_dispatch("cortao_apply", [
 			_image(0, buffers.get_color_layer(0, false)),
 			_sampled_with(1, _sampler_border, source),
 			_tex(2, buffers.get_depth_layer(0, false)),
-		], _push([size.x, size.y, 0.0, 0.0]), size)
-		_apply_msaa.apply(buffers, source)
+		], push, size)
 	elif _shared == _published:
 		_dirty = true
 

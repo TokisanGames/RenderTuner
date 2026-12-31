@@ -23,7 +23,8 @@ Five imported compute shaders, one pipeline each:
 5. `xe_gtao_apply.glsl` — Multiply mode: darkens resolved HDR color, after the
    sky and before transparents, so occlusion doesn't show through water. With
    MSAA, `modules/shared/ao_apply_msaa.gd` also multiplies it into the multisampled
-   color.
+   color. The light of the Environment's fog is left alone
+   (`modules/shared/ao_fog.glslinc`).
 
 Quality presets are `(slices, steps)` = Low `(1,2)`, Medium `(2,2)`,
 High `(3,3)`, Ultra `(9,3)`, matching XeGTAO's presets. The effect uses

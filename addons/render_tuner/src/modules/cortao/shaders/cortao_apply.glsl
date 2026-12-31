@@ -16,11 +16,7 @@ layout(rgba16f, set = 0, binding = 0) uniform restrict image2D color_image;
 layout(set = 0, binding = 1) uniform sampler2D ao_texture;
 layout(set = 0, binding = 2) uniform texture2D depth_buffer;
 
-layout(push_constant, std430) uniform Params {
-	ivec2 size;
-	float pad0;
-	float pad1;
-} params;
+#include "../../shared/ao_fog.glslinc"
 
 void main() {
 	ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
@@ -29,11 +25,13 @@ void main() {
 	}
 	// Reverse-Z: the sky is cleared to exactly 0.0. The filter pass has
 	// already applied the intensity.
-	if (texelFetch(depth_buffer, pixel, 0).r <= 0.0) {
+	float depth = texelFetch(depth_buffer, pixel, 0).r;
+	if (depth <= 0.0) {
 		return;
 	}
 	float ao = texelFetch(ao_texture, pixel, 0).r;
 	vec4 color = imageLoad(color_image, pixel);
-	color.rgb *= ao;
+	vec4 occlusion = fog_occlusion(pixel, fog_view_depth(depth), ao, color.rgb);
+	color.rgb = color.rgb * occlusion.a + occlusion.rgb;
 	imageStore(color_image, pixel, color);
 }
