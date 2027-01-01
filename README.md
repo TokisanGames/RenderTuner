@@ -136,6 +136,7 @@ Availability of individual features depends on the renderer and Godot version:
 
 ## Future Plans
 
+* Support split screen and multiple simultaneous viewports
 * Save snippets into named profiles (e.g. AO low, medium, high)
 * Allow export of profiles
 * Review environment, expose reflection source, others

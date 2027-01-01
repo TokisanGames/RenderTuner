@@ -83,16 +83,32 @@ func integrations() -> Array[RTGIntegrationProvider]:
 	return _integrations
 
 
-## Points an integration at `node` (null unbinds). On a change the provider
-## captures the new node's state as its baseline and gets its overrides
-## replayed, like a built-in target swap. Returns true when it changed.
+## Points an integration at `node` (null unbinds), before the built-in
+## targets are re-pointed: their replays then leave the rows it drives alone.
+## A built-in value already written to one of those rows is taken back.
+## Returns true when it changed; then adopt_integration() finishes it.
 func bind_integration(provider: RTGIntegrationProvider, node: Node) -> bool:
 	if not provider.bind(node):
 		return false
+	for source: String in provider.supersedes:
+		var builtin: RTGSettingsProvider = catalog.get_provider(source)
+		if builtin == null or not builtin.has_target() or not provider.has_target():
+			continue
+		for key: String in provider.supersedes[source]:
+			# A value other than the override is the plugin's own by now.
+			if has_override(source, key) and builtin.get_baseline(key) != null \
+					and RTGUtil.same(builtin.get_live(key), _overrides[source][key]):
+				builtin.set_live(key, builtin.get_baseline(key))
+	return true
+
+
+## Once the built-in targets are re-pointed: captures the new node's state as
+## the integration's baseline and replays its overrides, like a built-in
+## target swap.
+func adopt_integration(provider: RTGIntegrationProvider) -> void:
 	if provider.has_target():
 		provider.capture_baseline()
 		_replay_overrides(provider)
-	return true
 
 
 ## Re-writes an integration's overrides onto its node (after the plugin
@@ -400,8 +416,10 @@ func rebind_targets(env: Environment, viewport: Viewport, sun: DirectionalLight3
 	var changed: bool = not rebound.is_empty()
 	# Providers without bind targets (RenderingServer, ProjectSettings) still
 	# capture their baseline once, so resets and delta persistence work.
+	# Integrations wait for adopt_integration().
 	for provider: RTGSettingsProvider in catalog.providers():
-		if provider.has_target() and not provider.has_baseline():
+		if provider.has_target() and not provider.has_baseline() \
+				and not provider is RTGIntegrationProvider:
 			provider.capture_baseline()
 			rebound.append(provider)
 	for provider: RTGSettingsProvider in rebound:
@@ -411,14 +429,14 @@ func rebind_targets(env: Environment, viewport: Viewport, sun: DirectionalLight3
 
 ## Writes a provider's recorded overrides onto its (new) live target. An
 ## override that equals the new target's own state is pruned: it is no longer
-## a change.
+## a change. Rows a bound integration drives are left to it.
 func _replay_overrides(provider: RTGSettingsProvider) -> void:
 	if not provider.has_target() or not _overrides.has(provider.section):
 		return
 	var overrides: Dictionary = _overrides[provider.section]
 	var pruned: Array[String] = []
 	for key: String in overrides:
-		if provider.has_key(key):
+		if provider.has_key(key) and not is_superseded(provider.section, key):
 			provider.set_live(key, overrides[key])
 			if overrides[key] == provider.get_baseline(key):
 				pruned.append(key)
