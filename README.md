@@ -19,6 +19,7 @@ Install the plugin, run the game, press the hotkey, and you get a free-fly camer
 ## Features
 
 * AO Implementations: CORTAO, XeGTAO
+* Sharp TAA: a sharper replacement for Godot's TAA, made for foliage
 * Video scopes (waveform, RGB parade, vectorscope, histogram) and a zebra pattern
 * Runtime overlay to configure lighting & post effects
 * Persistent settings globally or per scene
@@ -62,7 +63,8 @@ Notes:
 * CORTAO and XeGTAO have two modes:
   * Multiply (default) applies AO to the whole screen, after transparent objects. It works with all materials, but also darkens direct light, emission, and transparent surfaces in front of occluded areas.
   * Materials feeds AO into the AO channel of materials. This runs after the depth prepass. You must use ShaderMaterials and the snippet found in `addons/render_tuner/extras/materials/ao_demo_material.gdshader`. It more correctly handles occluded areas, darkens ambient light, and combines AO with the material's AO.
-  
+* See [Transparent Materials And TAA](#transparent-materials-and-taa) if foliage smears when the camera moves.
+
 
 ## RTG Overlay Controls
 
@@ -121,6 +123,7 @@ Availability of individual features depends on the renderer and Godot version:
 | FXAA 					| ✔️ 		| ✔️ 		| ❌ 			|
 | SMAA 					| ✔️ (4.5+)	| ✔️ (4.5+)	| ❌ 			|
 | TAA 					| ✔️ 		| ❌ 		| ❌ 			|
+| Sharp TAA 			| ✔️ 		| ❌ 		| ❌ 			|
 | Debanding 			| ✔️ 		| ✔️ 		| ❌ 			|
 | Fog					|			|			|				|
 | Depth/height fog 		| ✔️ 		| ✔️ 		| ✔️ 			|
@@ -132,6 +135,28 @@ Availability of individual features depends on the renderer and Godot version:
 | RTG Tools				|			|			|				|
 | Video scopes			| ✔️ 		| ✔️ 		| ❌ 			|
 | Zebra stripes			| ✔️ 		| ✔️ 		| ✔️ 			|
+  
+
+## Transparent Materials And TAA
+
+TAA needs motion vectors, and Godot only writes them for materials drawn in the opaque pass. Others smear or ghost with Godot's TAA when the camera or the object moves. Sharp TAA detects these and mostly corrects them, so water, glass and particles can stay as they are.
+
+For foliage and other cutouts, Alpha Scissor or Alpha Hash with Alpha Antialiasing disabled is still best: it looks steadier, and works with either TAA.
+
+| Material setting | Shader equivalent | Motion vectors | Godot TAA | Sharp TAA |
+| --- | --- | --- | --- | --- |
+| Alpha Scissor, Alpha Hash | `ALPHA_SCISSOR_THRESHOLD`, `ALPHA_HASH_SCALE`, `discard` | ✔️ | Works | Works |
+| Distance Fade: Pixel Dither, Object Dither | `discard` | ✔️ | Works | Works |
+| Alpha Scissor or Hash **with Alpha Antialiasing** | `ALPHA_ANTIALIASING_EDGE` | ❌ | Smears | Works, flickers slightly |
+| Depth Pre-Pass | `depth_prepass_alpha` | ❌ | Smears | Works, flickers slightly |
+| Alpha; Add, Subtract, Multiply blending | `ALPHA` without a threshold | ❌ | Ghosts | Works, slight ghosting |
+| Water, Refraction, Proximity Fade | `hint_screen_texture`, `hint_depth_texture` | ❌ | Ghosts | Works, slight ghosting |
+| Distance Fade: Pixel Alpha, No Depth Test, Depth Draw: Never | | ❌ | Ghosts | Works, slight ghosting |
+
+Notes:
+* Alpha Antialiasing is made for MSAA. Turn it off when using TAA. In a shader, remove the `ALPHA_ANTIALIASING_EDGE` line; removing `alpha_to_coverage` from `render_mode` is not enough.
+* Check the scissor threshold after turning it off. A threshold near 0 can look right with Alpha Antialiasing, but shows the whole leaf card without it. Start around 0.3 to 0.5.
+* A shader that writes `ALPHA` anywhere without a threshold is drawn in the transparent pass, even if the line never runs.
 
 
 ## Future Plans

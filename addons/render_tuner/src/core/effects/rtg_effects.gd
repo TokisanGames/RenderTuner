@@ -1,6 +1,6 @@
 extends Node
 ## Owns effect-family selection. Families are the unit of choice — "ao",
-## "gi", or a section a module names — and each family holds selectable members: the built-ins
+## "gi", "aa" (temporal anti-aliasing), or a section a module names — and each family holds selectable members: the built-ins
 ## ("disabled", "ssao") plus one per discovered module under
 ## res://addons/render_tuner/src/modules/ (a directory whose script extends
 ## CompositorEffect and speaks RenderTunerModule's contract, usually by extending it, joining the
@@ -32,20 +32,23 @@ signal selection_changed(family: String)
 signal state_restored
 
 ## The built-in families. Modules may add more: see _family_for().
-const BUILTIN_FAMILIES: Array[String] = ["ao", "gi"]
+const BUILTIN_FAMILIES: Array[String] = ["ao", "gi", "aa"]
 const MODULES_DIR: String = "res://addons/render_tuner/src/modules"
 ## The folder in MODULES_DIR with code several modules use; not a module.
 const SHARED_DIR: String = "shared"
 
-## Built-in members' environment enable flags: family -> member id -> the
-## Environment property that turns it on. Activating a member applies the
+## Built-in members' enable flags: family -> member id -> the Environment
+## property (the tuned Viewport's, for VIEWPORT_FAMILIES) that turns it on. Activating a member applies the
 ## whole family's flags (selected member on, siblings off), so family
 ## selection is exclusive — enabling SSIL disables SDFGI and vice versa,
 ## exactly like the AO selector owns ssao_enabled.
 const ENABLE_FLAGS: Dictionary = {
 	"ao": {"ssao": "ssao_enabled"},
 	"gi": {"ssil": "ssil_enabled", "sdfgi": "sdfgi_enabled"},
+	"aa": {"taa": "use_taa"},
 }
+## The families whose enable flags are the Viewport's, not the Environment's.
+const VIEWPORT_FAMILIES: Array[String] = ["aa"]
 
 ## Titles for the built-ins and the shipped modules; unknown ids fall back to
 ## the capitalized id (a dropped-in module directory named "myao" -> "Myao").
@@ -54,6 +57,8 @@ const EFFECT_TITLES: Dictionary = {
 	"ssao": "SSAO (built-in)",
 	"xegtao": "XeGTAO",
 	"cortao": "CORTAO",
+	"taa": "Godot TAA",
+	"sharp_taa": "Sharp TAA",
 	"ssil": "SSIL",
 	"sdfgi": "SDFGI",
 }
@@ -88,6 +93,10 @@ var _restoring: bool = false
 ## putting it back keeps its selection.
 var _missing: Dictionary = {}
 var _env: Environment
+## The tuned view: the one the camera renders to.
+var _viewport: Viewport
+## Families a saved selection or the user has decided.
+var _chosen: Dictionary = {}
 ## Where active module effects live: the rendering camera's Compositor.
 var _compositor := RTGCompositorHost.new()
 
@@ -180,11 +189,18 @@ func configure(env: Environment, camera: Camera3D) -> void:
 	# freed camera (freed with a previous scene) also counts as changed.
 	var cam_changed: bool = _compositor.set_camera(camera)
 	_env = env
+	var viewport: Viewport = camera.get_viewport() if camera != null else null
+	var viewport_changed: bool = viewport != null \
+			and viewport != (_viewport if is_instance_valid(_viewport) else null)
+	if viewport_changed:
+		_viewport = viewport
 	for family: String in _families:
 		for id: String in _members[family]:
 			var module: CompositorEffect = _members[family][id]["module"]
 			if module != null and &"environment" in module:
 				module.set(&"environment", env)
+			if module != null and &"viewport" in module:
+				module.set(&"viewport", viewport)
 	RTGUtil.debug("effects configure: env=%s camera=%s changed=%s" % [env, camera,
 			env_changed or cam_changed])
 	# Read the scene's existing AO state before any saved config is restored.
@@ -201,7 +217,17 @@ func configure(env: Environment, camera: Camera3D) -> void:
 		# swaps its environment before anything is restored or edited keeps
 		# the replacement as-is — adoption re-reads it below.
 		for family: String in _families:
+			if not VIEWPORT_FAMILIES.has(family):
+				_apply_enable_flags(family)
+	if viewport_changed:
+		for family: String in VIEWPORT_FAMILIES:
+			if not _chosen.has(family):
+				_adopt_family(family)
+				continue
 			_apply_enable_flags(family)
+			var module: CompositorEffect = _current(family).get("module")
+			if module != null and module.has_method("set_active"):
+				module.set_active(true)  # It may need its flag on the new view.
 
 
 ## The camera hosting the module effects (the rendering camera), or null.
@@ -219,28 +245,42 @@ func _adopt_environment_state() -> void:
 	if _env == null:
 		return
 	for family: String in _families:
-		var flags: Dictionary = ENABLE_FLAGS.get(family, {})
-		var selected: String = "disabled"
-		for member_id: String in flags:
-			if bool(_env.get(flags[member_id])):
-				selected = member_id
-				break
-		if _selected[family] != selected:
-			_selected[family] = selected
-			_activate_current(family)
+		if not VIEWPORT_FAMILIES.has(family):
+			_adopt_family(family)
 	RTGUtil.debug("effects adoption: selections=%s" % [_selected])
 
 
-## Applies a family's enable flags to the live environment: the selected
+func _adopt_family(family: String) -> void:
+	var target: Object = _flag_target(family)
+	var flags: Dictionary = ENABLE_FLAGS.get(family, {})
+	var selected: String = "disabled"
+	for member_id: String in flags:
+		if bool(target.get(flags[member_id])):
+			selected = member_id
+			break
+	if _selected[family] != selected:
+		_selected[family] = selected
+		_activate_current(family)
+
+
+## What holds a family's enable flags, or null without one.
+func _flag_target(family: String) -> Object:
+	if VIEWPORT_FAMILIES.has(family):
+		return _viewport if is_instance_valid(_viewport) else null
+	return _env
+
+
+## Applies a family's enable flags to the live environment or view: the selected
 ## member's flag on, every sibling's off. This is what makes family selection
 ## exclusive (SSIL vs SDFGI) and what hands the flags back on env swaps.
 func _apply_enable_flags(family: String) -> void:
-	if _env == null:
+	var target: Object = _flag_target(family)
+	if target == null:
 		return
 	var flags: Dictionary = ENABLE_FLAGS.get(family, {})
 	var selected: String = _selected.get(family, "")
 	for member_id: String in flags:
-		_env.set(flags[member_id], member_id == selected)
+		target.set(flags[member_id], member_id == selected)
 
 
 # --- Family selection API ---------------------------------------------------
@@ -294,6 +334,7 @@ func set_effect(family: String, id: String) -> void:
 	if not pool.has(id):
 		push_warning("RenderTuner: %s effect not available: %s" % [family, id])
 		return
+	_chosen[family] = true
 	if _selected.get(family, "") == id:
 		return
 	var previous: Dictionary = _current(family)

@@ -167,10 +167,11 @@ const ROUTES: Array = [
 ## apply_on_release (each write costs engine work), persist: false (live only,
 ## never saved: a debug view left on would hide the game on the next run).
 const KEYS: Dictionary = {
-	# Owned by the AO / GI selectors.
+	# Owned by the AO / GI / TAA selectors.
 	"environment/ssao_enabled": {"hidden": true},
 	"environment/ssil_enabled": {"hidden": true},
 	"environment/sdfgi_enabled": {"hidden": true},
+	"viewport/use_taa": {"hidden": true},
 	"environment/ssao_light_affect": {"label": "Affect Direct Light"},
 	"environment/ssr_fade_in": {"min": 0.0, "max": 1.0, "step": 0.01},
 	"environment/ssr_fade_out": {"min": 0.0, "max": 1.0, "step": 0.01},
@@ -190,7 +191,6 @@ const KEYS: Dictionary = {
 	"viewport/debug_draw": {"persist": false},
 	"viewport/vrs_mode": {"label": "VRS Mode"},
 	"viewport/vrs_update_mode": {"label": "VRS Update Mode"},
-	"viewport/use_taa": {"label": "TAA"},
 	"viewport/msaa_3d": {"label": "MSAA (3D)"},
 	"viewport/screen_space_aa": {"label": "Screen-space AA"},
 	"viewport/use_debanding": {"label": "Debanding"},

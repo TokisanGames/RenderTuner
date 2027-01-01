@@ -83,6 +83,10 @@ func _section(name: String) -> Dictionary:
 		_drop_old_profiles()
 	if not _data.has(name):
 		_data[name] = store.load_settings(name)
+		_migrate_taa(_data[name])
+		var slots: Dictionary = _data[name].get(COMPARE_KEY, {}).get("slots", {})
+		for slot: Variant in slots:
+			_migrate_taa(slots[slot])
 		if name != GLOBAL:
 			_migrate_scene(_data[name])
 	return _data[name]
@@ -373,7 +377,7 @@ func clear_global() -> void:
 
 
 ## The game's own effect selection: whichever built-in member its
-## environment had enabled when RTG first saw it.
+## environment or view had enabled when RTG first saw it.
 func game_selection() -> Dictionary:
 	var selection: Dictionary = {}
 	if effects == null:
@@ -382,11 +386,25 @@ func game_selection() -> Dictionary:
 		var flags: Dictionary = RTGEffects.ENABLE_FLAGS.get(family, {})
 		var selected: String = "disabled"
 		for member: String in flags:
-			if bool(settings.get_baseline("environment", flags[member])):
+			if bool(settings.get_baseline("viewport" if RTGEffects.VIEWPORT_FAMILIES.has(family)
+					else "environment", flags[member])):
 				selected = member
 				break
 		selection[family] = selected
 	return selection
+
+
+## TAA used to be a switch, saved as viewport/use_taa. Now it is an option of
+## the anti-aliasing family.
+static func _migrate_taa(data: Dictionary) -> void:
+	var on: Variant = _value(data, "viewport", "use_taa")
+	if on == null:
+		return
+	_put(data, "viewport", "use_taa", null)
+	if not (data.get("effects") is Dictionary):
+		data["effects"] = {}
+	if not data["effects"].has("aa"):
+		data["effects"]["aa"] = "taa" if on else "disabled"
 
 
 ## An older scene section (no "layers") overrode Global key by key: each

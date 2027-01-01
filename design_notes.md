@@ -26,7 +26,7 @@ src/
     rtg_util.gd                    Small shared helpers: debug logging, build and plugin checks, labels
 
     effects/
-      rtg_effects.gd               Effect choices per section (AO, GI) and module discovery
+      rtg_effects.gd               Effect choices per section (AO, GI, TAA) and module discovery
       rtg_compositor_host.gd       Keeps module effects on the camera that renders
 
     providers/                     The sources of settings, one per engine area
@@ -75,6 +75,7 @@ src/
     render_tuner_module.gd         RenderTunerModule: the base class that defines a module's interface
     xegtao/                        XeGTAOEffect: XeGTAO ambient occlusion
     cortao/                        CORTAOEffect: CORTAO ambient occlusion
+    sharp_taa/                     SharpTAAEffect: temporal anti-aliasing that replaces the look of Godot's TAA
     shared/                        Code the AO modules share: the MSAA apply pass and the temporal filter
 
 extras/
@@ -177,7 +178,7 @@ Place files in a dedicated folder under `addons/render_tuner/src/modules/`.
 
 Create a `.gd` file that extends `RenderTunerModule` and overrides its functions. Its help page documents each one. A script that extends `CompositorEffect` and defines the same functions works too.
 
-- `get_section() -> String` - The name of the overlay section the module appears in, e.g. `"Ambient Occlusion"`, `"Global Illumination"`, or `"My Custom Effect"`. Modules naming the same section share it, and a new name adds a new section. RTG skips a module without it.
+- `get_section() -> String` - The name of the overlay section the module appears in, e.g. `"Ambient Occlusion"`, `"Global Illumination"`, `"Anti-aliasing"`, or `"My Custom Effect"`. Modules naming the same section share it, and a new name adds a new section. RTG skips a module without it.
 
 - `get_schema() -> Array` - An ordered list of available module settings. Each element is a Dictionary describing one setting, which RTG displays as one row in the panel:
   - `key`: the setting's name, matching the property of the module.
@@ -191,6 +192,8 @@ Create a `.gd` file that extends `RenderTunerModule` and overrides its functions
 - `set_active(active: bool)` - Optional. Called when the module is enabled or disabled. The default sets `enabled`.
 
 - `get_hint() -> String` - Optional. Adds a note in the UI below its settings.
+
+A module with an `environment` or `viewport` property gets those of the tuned view.
 
 
 RTG reads the current values with the standard `get(key)`, so each setting needs a property of the name provided in the schema. The value a property starts with is its default, which a reset returns to. The `##` doc comment on that property becomes the row's tooltip.

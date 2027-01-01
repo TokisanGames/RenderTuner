@@ -46,7 +46,7 @@ const SECTIONS: Dictionary = {
 	"camera": {"name": "Camera", "priority": 16},
 	"tonemap": {"name": "Tonemap", "priority": 17},
 	"adjust": {"name": "Color adjustments", "priority": 18},
-	"aa": {"name": "Anti-aliasing", "priority": 19},
+	"aa": {"name": "Anti-aliasing", "priority": 19, "family": "aa"},
 	# Shown in the panel's Scene subsection, not as a section.
 	"debug": {"name": "Debug", "priority": 20},
 	# Settings no route places: a new engine's, until RTGRoutes routes them.

@@ -11,6 +11,9 @@ extends RefCounted
 ## effect leaves, so a host camera ends up exactly as RTG found it. A
 ## Compositor the host already had is only ever edited (effects appended and
 ## removed), never replaced.
+##
+## An effect with a `companion` property, a second CompositorEffect, brings it
+## along: one effect can only run at one point of the frame.
 
 var _camera: Camera3D
 ## Active effects, in attach order (the order they run in the Compositor).
@@ -71,7 +74,7 @@ func _add_to(camera: Camera3D, effect: CompositorEffect) -> void:
 	# Engine array properties return copies; mutate then assign back.
 	var effects: Array[CompositorEffect] = camera.compositor.compositor_effects
 	if not effects.has(effect):
-		effects.append(effect)
+		effects.append_array(_with_companion(effect))
 		camera.compositor.compositor_effects = effects
 
 
@@ -79,12 +82,20 @@ func _remove_from(camera: Camera3D, effect: CompositorEffect) -> void:
 	if camera.compositor == null:
 		return
 	var effects: Array[CompositorEffect] = camera.compositor.compositor_effects
-	var index: int = effects.find(effect)
-	if index < 0:
+	if not effects.has(effect):
 		return
-	effects.remove_at(index)
+	for part: CompositorEffect in _with_companion(effect):
+		effects.erase(part)
 	camera.compositor.compositor_effects = effects
 	var id: int = camera.get_instance_id()
 	if effects.is_empty() and _created.get(id) == camera.compositor:
 		camera.compositor = null
 		_created.erase(id)
+
+
+func _with_companion(effect: CompositorEffect) -> Array[CompositorEffect]:
+	var effects: Array[CompositorEffect] = [effect]
+	var companion: CompositorEffect = effect.get(&"companion") as CompositorEffect
+	if companion != null:
+		effects.append(companion)
+	return effects
