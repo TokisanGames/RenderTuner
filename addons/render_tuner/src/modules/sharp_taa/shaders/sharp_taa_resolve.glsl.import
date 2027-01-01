@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bn3hctkbrf3oj"
+path="res://.godot/imported/sharp_taa_resolve.glsl-0be8c6013f16533774aa9554f8014853.res"
+
+[deps]
+
+source_file="res://addons/render_tuner/src/modules/sharp_taa/shaders/sharp_taa_resolve.glsl"
+dest_files=["res://.godot/imported/sharp_taa_resolve.glsl-0be8c6013f16533774aa9554f8014853.res"]
+
+[params]
+

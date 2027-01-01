@@ -755,10 +755,18 @@ func _number(value: Variant, fallback: float) -> float:
 
 
 ## A family section: the member selector (bound to the effects model —
-## selecting also activates) plus the selected member's rows.
+## selecting also activates) plus the selected member's rows. Rows of no
+## member (MSAA, next to the TAA options) come first and always show.
 func _build_family_section(box: VBoxContainer, meta: Dictionary) -> void:
 	_sections_parent = box
 	var family: String = meta["family"]
+	var shared: Array = _visible_rows(meta, "")
+	if not shared.is_empty():
+		var shared_box: VBoxContainer = RTGWidgets.named(VBoxContainer.new(), meta["id"] + " Shared Rows")
+		shared_box.add_theme_constant_override("separation", 4)
+		box.add_child(shared_box, true)
+		_render_scope_rows(shared_box, shared)
+		RTGWidgets.group_separator(box)
 	# A mode strip, not tabs: exactly one member is active, so the members sit
 	# in one rounded bar with the active one filled in
 	# ( None | SSAO (built-in) | CORTAO | [XeGTAO] ).
@@ -1116,7 +1124,7 @@ func _section_modified(meta: Dictionary) -> bool:
 	for row: Dictionary in _settings.get_rows(meta["id"]):
 		if _settings.row_hidden(row):
 			continue
-		if not family.is_empty() and row.get("effect", "") != selected:
+		if not family.is_empty() and not row.get("effect", "") in ["", selected]:
 			continue
 		if _settings.is_modified(row["source"], row["key"]):
 			return true
