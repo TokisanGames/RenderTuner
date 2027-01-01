@@ -520,8 +520,9 @@ func _run_scheduled_retarget() -> void:
 
 
 ## Binds each integration to its node: the instance inside the current level
-## if any, else the first one in the tree.
-func _bind_integrations() -> void:
+## if any, else the first one in the tree. Returns the ones that changed.
+func _bind_integrations() -> Array[RTGIntegrationProvider]:
+	var changed: Array[RTGIntegrationProvider] = []
 	for provider: RTGIntegrationProvider in settings.integrations():
 		var pick: Node = null
 		for node: Node in index.instances_of(provider.class_name_str):
@@ -531,7 +532,9 @@ func _bind_integrations() -> void:
 					and scene.level_root.is_ancestor_of(node)):
 				pick = node
 		if settings.bind_integration(provider, pick):
+			changed.append(provider)
 			RTGUtil.debug("integration %s bound to %s" % [provider.section, pick])
+	return changed
 
 
 ## The multi-object providers' current objects: source id -> Array.
@@ -553,9 +556,12 @@ func retarget() -> bool:
 	if scene == null:
 		return false  # Plugin disabled: the API does nothing.
 	var changed: bool = scene.resolve(get_tree())
+	# First, so the built-in settings below leave out the rows a plugin drives.
+	var rebound: Array[RTGIntegrationProvider] = _bind_integrations()
 	ensure_settings(scene.environment, scene.viewport, scene.sun)
 	settings.rebind_groups(_group_targets())
-	_bind_integrations()
+	for provider: RTGIntegrationProvider in rebound:
+		settings.adopt_integration(provider)
 	ensure_effects(scene.environment, scene.camera)
 	ensure_toggles(scene.environment, scene.lights, scene.level_root)
 	if changed:
